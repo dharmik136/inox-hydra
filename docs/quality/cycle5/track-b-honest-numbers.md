@@ -21,3 +21,19 @@ home but not `XDG_CONFIG_HOME`, where the autostart file lives.
   writes the real `~/.config/autostart`; with it in place the real file's
   modification time is unchanged across the run.
 - Review outcome: accepted.
+
+## S1: the no-ranking-by-score guard now covers the interface
+
+The backend guard walked `studio/backend` only, so a screen could re-sort people
+by the `icp_score` it is handed, which the backend is careful never to do.
+
+- Change: `tests/test_no_ranking_of_people_by_score.py` now also walks
+  `studio/ui/src` for a `.sort`, `sortBy` or `orderBy` on `icp_score` or
+  `sort_score`. The detector reads a window after each sort, not one line, so a
+  comparator split across lines is caught too.
+- Test: `test_the_ui_guard_catches_a_sort_by_score` (falsification, inline and
+  multi-line and aliased, with a by-name sort and a hook-velocity sort as the
+  negatives) and `test_no_ui_component_orders_people_by_their_score`.
+- The interface has no such sort today, so the scan passes; the guard holds it
+  that way.
+- Review outcome: accepted.

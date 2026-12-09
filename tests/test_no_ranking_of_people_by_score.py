@@ -71,6 +71,41 @@ def _python_files():
                 yield os.path.relpath(path, BACKEND), path
 
 
+# The same rule, held in the interface. The backend answers people newest first,
+# but a screen could re-sort them by the icp_score it is handed. The score
+# columns people carry are icp_score and its alias sort_score; velocity_score is
+# a hook's property, not a person's, so it is left alone. The detector reads a
+# window after each sort, not one line, so a comparator written across lines is
+# still caught.
+UI_DIR = os.path.join(REPO_ROOT, "studio", "ui", "src")
+
+_UI_SORT = re.compile(r"\.sort\s*\(|\b(?:sortBy|orderBy)\s*\(")
+_PEOPLE_SCORE = re.compile(r"\b(icp_score|sort_score)\b")
+
+
+def _ui_ranked_by_score(source: str):
+    """Places in a .ts or .tsx source that sort rows by a people score."""
+    lines = source.splitlines()
+    found = []
+    for match in _UI_SORT.finditer(source):
+        window = source[match.start(): match.start() + 220]
+        if _PEOPLE_SCORE.search(window):
+            number = source.count("\n", 0, match.start()) + 1
+            found.append((number, lines[number - 1].strip() if number - 1 < len(lines) else ""))
+    return found
+
+
+def _typescript_files():
+    if not os.path.isdir(UI_DIR):
+        return
+    for root, dirs, files in os.walk(UI_DIR):
+        dirs[:] = [name for name in dirs if name != "node_modules"]
+        for name in sorted(files):
+            if name.endswith((".ts", ".tsx")):
+                path = os.path.join(root, name)
+                yield os.path.relpath(path, UI_DIR), path
+
+
 def test_the_guard_catches_the_orderings_that_were_shipped():
     """A guard that cannot fail protects nothing: the three shapes the backend carried."""
     plain = "SELECT l.id FROM lead_interactions i JOIN leads l ON l.id = i.lead_id\n" \
@@ -97,6 +132,30 @@ def test_no_backend_query_orders_people_by_their_score():
         for number, line in _ranked_by_score(source):
             offenders.append(f"{relative}:{number}: {line}")
     assert not offenders, "people are ordered by a score, which is a guess about a job title:\n" + "\n".join(offenders)
+
+
+def test_the_ui_guard_catches_a_sort_by_score():
+    """A guard that cannot fail protects nothing: the shapes a screen could carry."""
+    inline = "rows.sort((a, b) => b.icp_score - a.icp_score);\n"
+    assert _ui_ranked_by_score(inline), "an inline sort by the score is not caught"
+    multiline = "rows.sort((a, b) =>\n  b.icp_score - a.icp_score,\n);\n"
+    assert _ui_ranked_by_score(multiline), "a sort by the score across lines is not caught"
+    aliased = "const ranked = orderBy(people, 'sort_score', 'desc');\n"
+    assert _ui_ranked_by_score(aliased), "an orderBy on the alias is not caught"
+    by_name = "rows.sort((a, b) => a.name.localeCompare(b.name));\n"
+    assert not _ui_ranked_by_score(by_name), "a sort by a fact is flagged"
+    hooks = "hooks.sort((a, b) => b.velocity_score - a.velocity_score);\n"
+    assert not _ui_ranked_by_score(hooks), "ranking hook templates is not ranking people"
+
+
+def test_no_ui_component_orders_people_by_their_score():
+    offenders = []
+    for relative, path in _typescript_files():
+        with open(path, encoding="utf-8") as handle:
+            source = handle.read()
+        for number, line in _ui_ranked_by_score(source):
+            offenders.append(f"{relative}:{number}: {line}")
+    assert not offenders, "a screen orders people by a score, which the backend never does:\n" + "\n".join(offenders)
 
 
 # ---------------------------------------------------------------------------
