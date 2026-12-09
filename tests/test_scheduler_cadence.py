@@ -480,7 +480,12 @@ def test_post_content_length_limit_5000_chars():
 
 def test_canonical_utc_db_storage():
     """Verifies scheduled_for is saved in canonical UTC format for exact SQLite lexicographical queries."""
-    local_scheduled = "2026-11-15T18:45:00+05:30"
+    # A future date, computed rather than hardcoded: the queue refuses a post
+    # scheduled into the past, so a fixed date here became a 400 the day it fell
+    # behind the clock. The time of day is kept, because 18:45 +05:30 is 13:15
+    # UTC on the same date whatever the date is, which the assertions below rely on.
+    future_date = (datetime.now(timezone.utc) + timedelta(days=30)).date().isoformat()
+    local_scheduled = f"{future_date}T18:45:00+05:30"
     res = client.post("/api/posts", json={
         "content": "Canonical UTC timestamp storage verification",
         "status": "scheduled",
@@ -497,13 +502,14 @@ def test_canonical_utc_db_storage():
         conn.close()
 
         stored_time = row["scheduled_for"]
-        # UTC equivalent of 18:45 +05:30 is 13:15 UTC
-        assert "13:15:00+00:00" in stored_time
+        # UTC equivalent of 18:45 +05:30 is 13:15 UTC, on the same date
+        assert f"{future_date}T13:15:00+00:00" in stored_time
 
         # Verify SQLite text query works as expected
         conn = get_db()
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM posts WHERE scheduled_for <= '2026-11-15T13:16:00+00:00' AND id = ?", (post_id,))
+        cursor.execute("SELECT id FROM posts WHERE scheduled_for <= ? AND id = ?",
+                       (f"{future_date}T13:16:00+00:00", post_id))
         matched = cursor.fetchone()
         conn.close()
         assert matched is not None
