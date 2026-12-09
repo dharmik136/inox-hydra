@@ -70,7 +70,7 @@ The rail on the left lists the seventeen sections, in five groups: **Now**, **Ma
 | Posts | Learn | Which of your posts worked, and who each one brought |
 | Leads | Learn | Lead stream and person dossiers |
 | Audience | Learn | Who keeps coming back, who has gone quiet, and who is a connection |
-| Patterns | Learn | What your own posts suggest, and how steadily you post |
+| Patterns | Learn | What your own posts suggest, and how they settle |
 | Analytics | Learn | Time series, what changed, and comparisons |
 | Brand | Learn | Your profile as LinkedIn last showed it, each part with the date it was read; your byline (**Identity**) and **Watermark** one level down |
 | Activity | Bridge | What the bridge has read from your LinkedIn, as it arrives |

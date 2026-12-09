@@ -23,6 +23,10 @@ from qc2_r5_live import open_section, seed_creator, server, studio  # noqa: F401
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 COMPONENTS = os.path.join(REPO_ROOT, "studio", "ui", "src", "components")
+NAVIGATION = os.path.join(REPO_ROOT, "studio", "ui", "src", "lib", "navigation.ts")
+FIRST_RUN_HELP = os.path.join(
+    REPO_ROOT, "docs", "help", "open-the-studio-for-the-first-time.md"
+)
 
 
 def _read(name):
@@ -34,6 +38,29 @@ def test_patterns_no_longer_reads_the_cadence_payload():
     source = _read("PatternsSurface.tsx")
     assert "fetchCadenceInsights" not in source, "Patterns still fetches the rhythm the Queue shows"
     assert "MonthStrip" not in source and "POSTS BY WEEKDAY" not in source
+
+
+def test_the_patterns_blurb_and_help_do_not_claim_the_rhythm():
+    """The screen's rhythm moved to the Queue, but the nav blurb and the
+    first-run help still said 'and how steadily you post' (S6)."""
+    import re
+
+    nav = open(NAVIGATION, encoding="utf-8").read()
+    entry = re.search(r'id:\s*"patterns".*?blurb:\s*"([^"]*)"', nav, re.DOTALL)
+    assert entry, "no Patterns entry found in navigation.ts"
+    blurb = entry.group(1).lower()
+    assert "steadily" not in blurb and "rhythm" not in blurb, (
+        "the Patterns nav blurb still claims the Queue's rhythm: %r" % entry.group(1)
+    )
+
+    help_rows = [
+        line for line in open(FIRST_RUN_HELP, encoding="utf-8").read().splitlines()
+        if line.strip().startswith("| Patterns ")
+    ]
+    assert help_rows, "no Patterns row in the first-run help"
+    assert "steadily" not in help_rows[0].lower(), (
+        "the first-run help still claims the Queue's rhythm for Patterns: %r" % help_rows[0]
+    )
 
 
 def test_the_queue_carries_every_part_of_the_block_that_moved():

@@ -37,3 +37,19 @@ by the `icp_score` it is handed, which the backend is careful never to do.
 - The interface has no such sort today, so the scan passes; the guard holds it
   that way.
 - Review outcome: accepted.
+
+## S6: the Patterns blurb and first-run help no longer claim the rhythm
+
+Cycle 4 moved "how steadily you post" from Patterns to the Queue, and Patterns'
+own title became "What your own posts suggest". The nav blurb
+(`studio/ui/src/lib/navigation.ts`) and the first-run help table
+(`studio/docs/help/open-the-studio-for-the-first-time.md`) still appended "and
+how steadily you post", a claim the screen no longer makes.
+
+- Change: both now read "What your own posts suggest, and how they settle". The
+  settle curve ("How your posts settle") is a real Patterns section, so the
+  second clause is true of the screen.
+- Test: `test_the_patterns_blurb_and_help_do_not_claim_the_rhythm` in
+  `tests/test_qc4_t3_cadence_moved_to_queue.py` reads the nav entry and the help
+  row and fails if either claims the rhythm. It failed on the old copy.
+- Review outcome: accepted.

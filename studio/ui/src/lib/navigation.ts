@@ -109,7 +109,7 @@ export const STUDIO_SECTIONS: StudioSection[] = [
   // The set, where Leads is one person: who keeps coming back, who has gone
   // quiet, who is already a connection. Ordered by facts, never by score.
   { id: "audience", group: "learn", screenKey: "audience", label: "Audience", blurb: "Who keeps coming back, who has gone quiet, and who is a connection", icon: UsersRound },
-  { id: "patterns", group: "learn", screenKey: "patterns", label: "Patterns", blurb: "What your own posts suggest, and how steadily you post", icon: Shapes },
+  { id: "patterns", group: "learn", screenKey: "patterns", label: "Patterns", blurb: "What your own posts suggest, and how they settle", icon: Shapes },
   { id: "analytics", group: "learn", screenKey: "analytics", label: "Analytics", blurb: "Time series, observations and comparisons", icon: BarChart3 },
   // Brand (about you) and Settings (about this machine), split from Brand Studio
   // (track 4, phase b): Brand for who you are, Settings for the rest.
