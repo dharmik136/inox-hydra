@@ -142,12 +142,26 @@ def fresh_recent_captures():
 
 # Track the sandboxed home created for the pytest session
 _SESSION_TEST_HOME = None
+_SESSION_CONFIG_HOME = None
+_SESSION_DATA_HOME = None
 
 # Configure INOX_HYDRA_HOME immediately upon module import (before test files are collected/imported)
 # if the environment does not already specify an override.
 if "INOX_HYDRA_HOME" not in os.environ:
     _SESSION_TEST_HOME = tempfile.mkdtemp(prefix="inox_pytest_sandbox_")
     os.environ["INOX_HYDRA_HOME"] = _SESSION_TEST_HOME
+
+# The autostart desktop file is written under XDG_CONFIG_HOME (or ~/.config when
+# it is unset), which INOX_HYDRA_HOME does not cover. A desktop test that enabled
+# autostart once wrote the user's real ~/.config/autostart, pointing a reboot at
+# a stale checkout. Redirect the config and data homes too, so nothing the suite
+# does reaches the real user config.
+if "XDG_CONFIG_HOME" not in os.environ:
+    _SESSION_CONFIG_HOME = tempfile.mkdtemp(prefix="inox_pytest_config_")
+    os.environ["XDG_CONFIG_HOME"] = _SESSION_CONFIG_HOME
+if "XDG_DATA_HOME" not in os.environ:
+    _SESSION_DATA_HOME = tempfile.mkdtemp(prefix="inox_pytest_data_")
+    os.environ["XDG_DATA_HOME"] = _SESSION_DATA_HOME
 
 # Fabricated analytics and demographics are opt-in and OFF by default, so a real
 # install never shows a creator numbers it invented. The suite needs predictable
@@ -305,10 +319,12 @@ def no_real_browser(monkeypatch):
 
 def pytest_unconfigure(config):
     """Cleans up the temporary session test sandbox."""
-    global _SESSION_TEST_HOME
-    if _SESSION_TEST_HOME and os.path.isdir(_SESSION_TEST_HOME):
-        shutil.rmtree(_SESSION_TEST_HOME, ignore_errors=True)
-        _SESSION_TEST_HOME = None
+    global _SESSION_TEST_HOME, _SESSION_CONFIG_HOME, _SESSION_DATA_HOME
+    for attr in ("_SESSION_TEST_HOME", "_SESSION_CONFIG_HOME", "_SESSION_DATA_HOME"):
+        path = globals().get(attr)
+        if path and os.path.isdir(path):
+            shutil.rmtree(path, ignore_errors=True)
+            globals()[attr] = None
 
 
 # ---------------------------------------------------------------------------
