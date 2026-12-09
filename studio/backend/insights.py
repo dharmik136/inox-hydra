@@ -22,7 +22,7 @@ Strict Invariants:
 
 import json
 import statistics
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 try:
@@ -762,12 +762,6 @@ def cadence_overview() -> Dict[str, Any]:
         dates = [datetime.fromisoformat(r["published_at"]).astimezone()
                  for r in conn.execute("SELECT published_at FROM own_posts WHERE published_at IS NOT NULL "
                                        "ORDER BY published_at")]
-        now = datetime.now(timezone.utc)
-        horizon = (now + timedelta(days=14)).isoformat()
-        scheduled = conn.execute(
-            "SELECT COUNT(*) FROM posts WHERE status = 'scheduled' AND scheduled_for IS NOT NULL "
-            "AND scheduled_for >= ? AND scheduled_for <= ?", (now.isoformat(), horizon)).fetchone()[0]
-        slots = conn.execute("SELECT COUNT(*) FROM queue_slots WHERE is_active = 1").fetchone()[0]
     finally:
         conn.close()
 
@@ -796,5 +790,4 @@ def cadence_overview() -> Dict[str, Any]:
                          "to": dates[longest + 1].date().isoformat()} if longest is not None else None),
         "by_month": [{"month": m, "posts": n} for m, n in months.items()],
         "by_weekday": [{"day": WEEKDAYS[i], "posts": sum(1 for d in dates if d.weekday() == i)} for i in range(7)],
-        "queue": {"scheduled_next_14_days": scheduled, "weekly_slots": slots},
     }

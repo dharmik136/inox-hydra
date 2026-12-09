@@ -777,6 +777,10 @@ export interface CadenceHealth {
   min_spacing_hours: number | null;
   next_smart_slot: NextSlot | null;
   queue_paused: boolean;
+  // The next two weeks of the queue, read on every refresh: how many posts are
+  // scheduled into them and how many slots the week offers.
+  scheduled_next_14_days: number;
+  weekly_slots: number;
 }
 
 export async function fetchSmartSlots(): Promise<{ slots: QueueSlot[]; scheduled: ScheduledPost[] }> {
@@ -2660,7 +2664,6 @@ export interface CadenceInsights {
   longest_gap?: { days: number; from: string; to: string } | null;
   by_month?: { month: string; posts: number }[];
   by_weekday?: { day: string; posts: number }[];
-  queue?: { scheduled_next_14_days: number; weekly_slots: number };
 }
 
 export async function fetchCadenceInsights(): Promise<CadenceInsights> {

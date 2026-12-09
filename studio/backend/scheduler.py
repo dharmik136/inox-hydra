@@ -698,6 +698,23 @@ class NativeScheduler:
         next_slot = self.calculate_next_smart_slot()
         cadence_health = 100 if collision_count == 0 else max(20, 100 - (collision_count * 25))
 
+        # The next two weeks of the queue: how many posts are scheduled into
+        # them and how many active slots it offers. This is a live fact about
+        # the queue, read on every refresh. It lived on the rhythm payload, which
+        # the screen reads once a visit, so it lagged the queued count after a
+        # post was queued and was dropped when no posts were imported.
+        now = datetime.now(timezone.utc)
+        horizon = (now + timedelta(days=14)).isoformat()
+        conn = get_db()
+        try:
+            scheduled_next_14_days = conn.execute(
+                "SELECT COUNT(*) FROM posts WHERE status = 'scheduled' AND scheduled_for IS NOT NULL "
+                "AND scheduled_for >= ? AND scheduled_for <= ?", (now.isoformat(), horizon)).fetchone()[0]
+            weekly_slots = conn.execute(
+                "SELECT COUNT(*) FROM queue_slots WHERE is_active = 1").fetchone()[0]
+        finally:
+            conn.close()
+
         return {
             "status": "success",
             "total_scheduled": len(scheduled_posts),
@@ -705,7 +722,9 @@ class NativeScheduler:
             "collision_count": collision_count,
             "min_spacing_hours": round(min_gap_hours, 1) if min_gap_hours < 900 else None,
             "next_smart_slot": next_slot,
-            "queue_paused": self.is_queue_paused()
+            "queue_paused": self.is_queue_paused(),
+            "scheduled_next_14_days": scheduled_next_14_days,
+            "weekly_slots": weekly_slots,
         }
 
     def check_every_profile(self) -> List[Dict[str, Any]]:

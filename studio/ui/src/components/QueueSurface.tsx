@@ -861,6 +861,18 @@ function Cadence({
         <Stat label="Slots a week" value={String(weekly)} />
       </dl>
 
+      {/* The next two weeks of the queue, from the health payload the screen
+          refreshes: it kept its own copy on the rhythm, read once a visit, so it
+          lagged the queued count after a post was queued and read "not measured"
+          beside a real queue when no posts had been imported. It is a fact about
+          the queue, so it shows whether or not the rhythm has been read. */}
+      <dl className="mt-3 flex flex-col gap-1.5">
+        <Line
+          label="Next 14 days"
+          value={`${health.scheduled_next_14_days} queued, ${health.weekly_slots * 2} slots`}
+        />
+      </dl>
+
       {/* When the next post can go out, before the rhythm it is judged
           against: the rhythm grew when the cadence block moved here from
           Patterns, and pushed this answer to the bottom edge of the first
@@ -933,14 +945,6 @@ function Cadence({
                 value={
                   rhythm.longest_gap
                     ? `${gapOrNotMeasured(rhythm.longest_gap.days)}, ${rhythm.longest_gap.from} to ${rhythm.longest_gap.to}`
-                    : NOT_MEASURED
-                }
-              />
-              <Line
-                label="Next 14 days"
-                value={
-                  rhythm.queue
-                    ? `${rhythm.queue.scheduled_next_14_days} queued, ${rhythm.queue.weekly_slots * 2} slots`
                     : NOT_MEASURED
                 }
               />

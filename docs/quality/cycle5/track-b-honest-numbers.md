@@ -112,3 +112,34 @@ Deferred to its own task, which should change the `against_usual` payload shape
 once, with its own tests, not alongside a launch. The guard tests above hold the
 single source in the meantime.
 - Review outcome: deferred, documented, single source intact.
+
+## S2 and S3: the next 14 days projection is a live queue fact
+
+Both defects were one mis-filing. "Next 14 days" on the Queue, and "Queued,
+next 14 days" in Today's Next out panel, read their count from the rhythm
+payload (`insights.cadence_overview`, `fetchCadenceInsights`), which the Queue
+screen fetched once a visit. So the count lagged the "Queued" stat after a post
+was queued (S2), and because that payload returns early with just `{"posts": 0}`
+when no posts are imported, the count was dropped and the line read "Not
+measured" beside a real queue (S3).
+
+The projection is a live fact about the queue, not the creator's measured
+rhythm, so it moves to the cadence health payload, read on every refresh and
+after every queue action.
+
+- Backend: `scheduler.get_cadence_overview` now returns `scheduled_next_14_days`
+  and `weekly_slots`; `insights.cadence_overview` no longer computes or returns
+  its `queue` block, so the figure has one definition and the early return can no
+  longer drop it.
+- Frontend: `CadenceHealth` gains the two fields and `CadenceInsights` loses
+  `queue`. `QueueSurface` renders "Next 14 days" from `health`, outside the block
+  gated on the rhythm, so it shows whether or not the rhythm has been read.
+  `TodaySurface`'s Next out panel reads a live `fetchCadenceHealth` instead of
+  the rhythm's dropped `queue`.
+- Tests: `tests/test_qc5_b_queue_next_14_days.py` (4): the health payload carries
+  the window count and the active slots; the count survives with no imported
+  posts; the rhythm payload no longer carries the block; and the Queue screen
+  reads the figure from the refreshed health payload. All four failed first.
+- Review outcome: accepted. One pre-existing, unrelated failure in
+  `test_scheduler_cadence.py::test_canonical_utc_db_storage` (a `POST /api/posts`
+  returns 400) reproduces on the main checkout and is not from this change.

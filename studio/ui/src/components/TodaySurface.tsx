@@ -5,6 +5,7 @@ import {
   dismissDeskRequest,
   markDeskRequestDone,
   fetchAnalyticsKpis,
+  fetchCadenceHealth,
   fetchCadenceInsights,
   fetchEvidenceBrief,
   fetchSmartSlots,
@@ -16,6 +17,7 @@ import {
   publishNow,
   syncAllActivity,
   type AnalyticsKpis,
+  type CadenceHealth,
   type CadenceInsights,
   type EvidenceExemplar,
   type MetricComparison,
@@ -227,6 +229,12 @@ export function TodaySurface({
     matters: (c) => c.kind === "account",
   });
   const [slots] = useRead(useCallback(() => fetchSmartSlots(), []), undefined, {
+    gapMs: TODAY_GAP_MS,
+    matters: (c) => c.kind === "queue",
+  });
+  // The next two weeks of the queue come from the live health payload, read
+  // again on every queue change, so the count keeps step with what is queued.
+  const [health] = useRead(useCallback(() => fetchCadenceHealth(), []), undefined, {
     gapMs: TODAY_GAP_MS,
     matters: (c) => c.kind === "queue",
   });
@@ -672,7 +680,7 @@ export function TodaySurface({
           <NextOut
             brief={brief}
             slots={slots}
-            cadence={cadence}
+            health={health}
             onOpenQueue={onOpenQueue}
             onOpenComposer={onOpenComposer}
             grow
@@ -886,21 +894,20 @@ const WEEK_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 function NextOut({
   brief,
   slots,
-  cadence,
+  health,
   onOpenQueue,
   onOpenComposer,
   grow,
 }: {
   brief: TodayBrief;
   slots: Read<{ slots: QueueSlot[]; scheduled: ScheduledPost[] }>;
-  cadence: Read<CadenceInsights>;
+  health: Read<CadenceHealth>;
   onOpenQueue?: () => void;
   onOpenComposer?: () => void;
   grow?: boolean;
 }) {
   const active = (slots.data?.slots ?? []).filter((slot) => slot.is_active);
   const queued = slots.data?.scheduled ?? [];
-  const queue = cadence.data?.queue;
   return (
     <Panel
       title="Next out"
@@ -929,9 +936,9 @@ function NextOut({
         <Row
           label="Queued, next 14 days"
           value={
-            queue
-              ? `${queue.scheduled_next_14_days} of ${queue.weekly_slots * 2} slots`
-              : cadence.failed
+            health.data
+              ? `${health.data.scheduled_next_14_days} of ${health.data.weekly_slots * 2} slots`
+              : health.failed
                 ? "Not read"
                 : NOT_MEASURED
           }
