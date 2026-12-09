@@ -1260,6 +1260,8 @@ class LinkedInClient:
             # LinkedIn's own answer, kept for the send record whatever it was.
             answer = (res.text or "")[:ANSWER_LIMIT]
             if res.status_code in (200, 201):
+                # A 200 means the saved session authenticated, so the breaker is
+                # cleared whatever the body then says.
                 self.circuit_breaker.record_success()
                 try:
                     data = res.json() if res.text else {}
@@ -1268,15 +1270,41 @@ class LinkedInClient:
                 if not isinstance(data, dict):
                     data = {}
                 value = data.get("value") if isinstance(data.get("value"), dict) else {}
+                scheduled_urn = value.get("urn") or data.get("urn") or ""
+
+                # This is LinkedIn's private, undocumented scheduler. It can
+                # change the shape of a success, and its Voyager endpoints are
+                # known to answer 200 with an in-band error body rather than an
+                # HTTP error. A 200 is treated as a confirmed schedule ONLY when
+                # it carries the share's urn. Anything else is reported as
+                # "unknown", never as a send: reporting an action that may not
+                # have happened as done is the exact failure this product keeps
+                # removing, and the route moves the row only on a real success.
+                # The whole body is kept so the true shape can be read from the
+                # send record and this extraction calibrated after a live run.
+                if isinstance(scheduled_urn, str) and scheduled_urn.startswith("urn:li:"):
+                    return {
+                        "status": "success",
+                        "mode": "live",
+                        "scheduled_urn": scheduled_urn,
+                        "scheduled_at_ms": scheduled_at_ms,
+                        "http_status": res.status_code,
+                        "answer": answer,
+                        "payload": payload,
+                        "response": data,
+                    }
                 return {
-                    "status": "success",
-                    "mode": "live",
-                    "scheduled_urn": value.get("urn") or data.get("urn", ""),
+                    "status": "unknown",
+                    "message": (
+                        "LinkedIn answered but did not confirm a scheduled post (no share id in its "
+                        "reply), so it may or may not be holding it. Check your scheduled posts on "
+                        "LinkedIn before you send this again."
+                    ),
                     "scheduled_at_ms": scheduled_at_ms,
                     "http_status": res.status_code,
                     "answer": answer,
                     "payload": payload,
-                    "response": data
+                    "response": data,
                 }
             else:
                 self.circuit_breaker.record_failure(status_code=res.status_code, reason=res.text[:100])
