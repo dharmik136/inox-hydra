@@ -72,3 +72,13 @@ WITH REACTIONS RECORDED ON BOTH SIDES YET", which is the too-few case.
   in `tests/test_qc4_t3_patterns_not_measured_wording.py`, which failed before
   the branch existed.
 - Review outcome: accepted.
+
+## S7: the lead stage post column was already closed in cycle 4
+
+The cycle 4 track 3 record listed S7 ("the lead stage post column is track 4's,
+row 28") as deferred, but it was a cross-reference, not an open defect: the
+coordinator assigned row 28 to track 4, which built it. `lead_stage_events`
+carries `post_urn` (migration 34, `studio/backend/migrations.py`), `leads.py`
+writes it, and `tests/test_qc4_t4b_stage_post.py` (5 tests, four falsifications)
+holds it. Verified green in this cycle; no change needed.
+- Review outcome: closed, verified against the shipped code.
