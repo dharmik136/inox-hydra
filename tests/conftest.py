@@ -154,14 +154,15 @@ if "INOX_HYDRA_HOME" not in os.environ:
 # The autostart desktop file is written under XDG_CONFIG_HOME (or ~/.config when
 # it is unset), which INOX_HYDRA_HOME does not cover. A desktop test that enabled
 # autostart once wrote the user's real ~/.config/autostart, pointing a reboot at
-# a stale checkout. Redirect the config and data homes too, so nothing the suite
-# does reaches the real user config.
-if "XDG_CONFIG_HOME" not in os.environ:
-    _SESSION_CONFIG_HOME = tempfile.mkdtemp(prefix="inox_pytest_config_")
-    os.environ["XDG_CONFIG_HOME"] = _SESSION_CONFIG_HOME
-if "XDG_DATA_HOME" not in os.environ:
-    _SESSION_DATA_HOME = tempfile.mkdtemp(prefix="inox_pytest_data_")
-    os.environ["XDG_DATA_HOME"] = _SESSION_DATA_HOME
+# a stale checkout. Redirect the config and data homes to a sandbox for the whole
+# session, ALWAYS, not only when they are unset: a CI runner (and some desktops)
+# set XDG_CONFIG_HOME to the real ~/.config, and honouring that would leave the
+# real autostart file exposed. INOX_HYDRA_HOME is left to its own override above
+# because the data dir is addressed by it, not by XDG_DATA_HOME.
+_SESSION_CONFIG_HOME = tempfile.mkdtemp(prefix="inox_pytest_config_")
+os.environ["XDG_CONFIG_HOME"] = _SESSION_CONFIG_HOME
+_SESSION_DATA_HOME = tempfile.mkdtemp(prefix="inox_pytest_data_")
+os.environ["XDG_DATA_HOME"] = _SESSION_DATA_HOME
 
 # Fabricated analytics and demographics are opt-in and OFF by default, so a real
 # install never shows a creator numbers it invented. The suite needs predictable
