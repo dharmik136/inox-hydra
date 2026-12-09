@@ -223,6 +223,11 @@ function Comparisons({
           <Note>NO {noun} WENT WITH A DIFFERENCE YOUR OWN POSTS CAN SEPARATE.</Note>
         ) : confounded.length ? (
           <Note>NO {noun} YET HAS POSTS FROM THE SAME PERIOD ON BOTH SIDES. THE LINES BELOW MAY BE ABOUT WHEN YOU POSTED.</Note>
+        ) : unmeasured.length ? (
+          // Enough posts, but no ratio on any line: the "no ratio" note below
+          // names which forms and why. Saying "not enough posts" here would be
+          // the wrong case, so the list stays empty and the note speaks.
+          null
         ) : (
           <Note>NO {noun} HAS ENOUGH POSTS WITH REACTIONS RECORDED ON BOTH SIDES YET.</Note>
         )}

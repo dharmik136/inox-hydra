@@ -46,3 +46,17 @@ def test_an_unmeasured_line_is_kept_out_of_the_findings():
         source = handle.read()
     assert re.search(r'verdict\(\w+\) === "not_measured"', source), "no bucket holds the unmeasured lines"
     assert "NO RATIO CAN BE MEASURED" in source, "the screen does not say which forms have no ratio"
+
+
+def test_the_empty_list_fallback_does_not_claim_too_few_posts_when_lines_were_unmeasured():
+    """With enough posts but no ratio (median 0), the main list is empty, and the
+    fallback must not say there are not enough posts: that is a different case."""
+    with open(SURFACE, encoding="utf-8") as handle:
+        source = handle.read()
+    note = "HAS ENOUGH POSTS WITH REACTIONS RECORDED ON BOTH SIDES YET"
+    assert note in source, "the too-few fallback wording moved; update this guard"
+    before_note = source[: source.index(note)]
+    assert "unmeasured.length ?" in before_note, (
+        "the too-few fallback fires even when every line was unmeasured (enough "
+        "posts, no ratio), which reads as too few posts for a line that has enough"
+    )

@@ -53,3 +53,22 @@ how steadily you post", a claim the screen no longer makes.
   `tests/test_qc4_t3_cadence_moved_to_queue.py` reads the nav entry and the help
   row and fails if either claims the rhythm. It failed on the old copy.
 - Review outcome: accepted.
+
+## S4: the Patterns fallback separates "no ratio" from "too few posts"
+
+Per-line, Patterns already named the two verdicts apart. But when the "Went with
+more or fewer reactions" list was empty because every line was `not_measured`
+(enough posts on both sides, but a median of 0 reactions on the side without the
+form, so no ratio), the list-level fallback still read "NO FORM HAS ENOUGH POSTS
+WITH REACTIONS RECORDED ON BOTH SIDES YET", which is the too-few case.
+
+- Change: `studio/ui/src/components/PatternsSurface.tsx` adds an `unmeasured`
+  branch before the too-few fallback. When the list is empty only because the
+  lines were unmeasured, the list stays empty and the existing "NO RATIO CAN BE
+  MEASURED FOR ..." note names the forms and why. The too-few wording shows only
+  when there are genuinely too few posts.
+- Test:
+  `test_the_empty_list_fallback_does_not_claim_too_few_posts_when_lines_were_unmeasured`
+  in `tests/test_qc4_t3_patterns_not_measured_wording.py`, which failed before
+  the branch existed.
+- Review outcome: accepted.
