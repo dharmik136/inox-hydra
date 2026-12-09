@@ -722,6 +722,11 @@ HELP_SECTIONS = [
             "quality/CYCLE3_REGISTER.md",
             "quality/CYCLE4_2026-10_PRD.md",
             "quality/CYCLE4_REGISTER.md",
+            # Cycle 5: launch hardening (December 2026). The PRD, and one record
+            # per track.
+            "quality/CYCLE5_2026-12_PRD.md",
+            "quality/cycle5/track-a-the-mark.md",
+            "quality/cycle5/track-b-honest-numbers.md",
             "quality/cycle4/t1-bridge.md",
             # Track 1, phase 2: one bridge per browser, and no reload by hand.
             "quality/cycle4/t1-phase2.md",
