@@ -82,3 +82,33 @@ carries `post_urn` (migration 34, `studio/backend/migrations.py`), `leads.py`
 writes it, and `tests/test_qc4_t4b_stage_post.py` (5 tests, four falsifications)
 holds it. Verified green in this cycle; no change needed.
 - Review outcome: closed, verified against the shipped code.
+
+## The colour cut: assessed and deferred, with the single source kept
+
+The deferred note read: "lib/results.ts still mirrors the engine's 1.25 and 0.8;
+the engine should send each row's verdict." On assessment, this is larger and
+riskier than it reads, and it is deferred rather than taken on in a
+launch-hardening cycle.
+
+- The number does not drift today: it lives once in
+  `studio/ui/src/lib/results.ts`, and `tests/test_ratio_cut_is_one_number.py`
+  fails if it is not equal to the engine's (`results.NOTABLE_HIGH`,
+  `results.NOTABLE_LOW`), while `test_no_surface_carries_a_cut_of_its_own` fails
+  if any screen carries a cut of its own. The single source is already enforced.
+- "The engine sends each row's verdict" is not a four-component change. Only
+  Patterns has a verdict in its payload (`line.difference.verdict`). The other
+  three surfaces (Posts, Today, Post detail) colour an "against your usual"
+  ratio, built by `results.against_usual`, whose shape is `Dict[str, float]` (a
+  metric to a ratio) and is read by at least six places, backend and frontend
+  (`record_cards.py`, `evidence_briefing.py`, `record_model.py`, `insights.py`,
+  `today.py`, and the interface types). Carrying a verdict means changing that
+  shape across all of them.
+- The change would alter no colour a creator sees: the verdict the engine would
+  send is the one `verdictOf` already computes from the same cut. It is an
+  internal move, for zero user-facing gain, touching a core payload across the
+  product, which is the wrong trade in a cycle whose point is a safe launch.
+
+Deferred to its own task, which should change the `against_usual` payload shape
+once, with its own tests, not alongside a launch. The guard tests above hold the
+single source in the meantime.
+- Review outcome: deferred, documented, single source intact.

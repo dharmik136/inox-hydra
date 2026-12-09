@@ -117,9 +117,12 @@ This is the track that most directly supports the launch already in flight.
 Close the items deferred in `docs/quality/cycle4/t3-honesty.md`, each with a
 failing test first.
 
-- The colour cut: move each row's verdict into the engine so `lib/results.ts`
-  stops mirroring the engine's 1.25 and 0.8 thresholds. One definition per
-  verdict.
+- The colour cut: assessed and deferred. The cut is already a single source
+  (`lib/results.ts`, enforced equal to the engine by
+  `test_ratio_cut_is_one_number.py`), and "send the verdict from the engine"
+  turned out to mean reshaping the `against_usual` payload across six backend and
+  frontend readers for no change in any colour a creator sees. It is deferred to
+  its own task; the track record explains why.
 - S1: the score-ordering guard reads one line at a time and skips
   `studio/ui/src`; bring that directory under the guard.
 - S2: the Queue reads its rhythm once a visit, so "Next 14 days" lags "Queued"
