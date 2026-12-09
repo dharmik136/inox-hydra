@@ -205,6 +205,48 @@ MEMBER_URN_PATTERN = re.compile(r"^urn:li:(?:fsd_profile|person|member):[A-Za-z0
 # How much of LinkedIn's answer is kept in the send record.
 ANSWER_LIMIT = 2000
 
+# The id forms a /voyager/api/me reply can carry, most preferred first. The
+# scheduler names the author as urn:li:fsd_profile:<id>, and the miniProfile
+# entity in /me carries the same <id> under urn:li:fs_miniProfile:<id>, so the
+# miniProfile forms map to fsd_profile. person and member are kept only as a
+# last resort, for a reply that somehow lacks the profile forms.
+_ME_URN_SCAN = re.compile(
+    r"urn:li:(fsd_profile|fsd_miniProfile|fs_miniProfile|miniProfile|person|member):([A-Za-z0-9_-]{1,80})"
+)
+_ME_URN_AS_FSD = ("fsd_profile", "fsd_miniProfile", "fs_miniProfile", "miniProfile")
+
+
+def owner_urn_from_me(payload: Any) -> Optional[str]:
+    """
+    The signed-in creator's own author URN, read from a /voyager/api/me reply.
+
+    /me is about the creator alone, so any profile id in it is theirs: there is
+    no other member to confuse it with, which a profile page cannot promise.
+    The bridge used to read this id from the creator's profile page, but
+    LinkedIn stopped putting it in the page at all (no code blocks, nothing in
+    the HTML, nothing in the React props), and /me is the one place left that
+    still carries it. The whole reply is scanned rather than a fixed path read,
+    because this private endpoint moves the id between shapes; the first usable
+    form wins, preferring the fsd_profile the scheduler wants. Returns None when
+    the reply held no id this product can use as an author.
+    """
+    try:
+        blob = json.dumps(payload)
+    except (TypeError, ValueError):
+        return None
+    found: Dict[str, str] = {}
+    for kind, ident in _ME_URN_SCAN.findall(blob):
+        found.setdefault(kind, ident)
+    for kind in _ME_URN_AS_FSD:
+        if kind in found:
+            urn = f"urn:li:fsd_profile:{found[kind]}"
+            return urn if MEMBER_URN_PATTERN.fullmatch(urn) else None
+    for kind in ("person", "member"):
+        if kind in found:
+            urn = f"urn:li:{kind}:{found[kind]}"
+            return urn if MEMBER_URN_PATTERN.fullmatch(urn) else None
+    return None
+
 # Everything a profile keeps of a LinkedIn session.
 SESSION_KEYS = ("li_at", "JSESSIONID", "last_token_update", SESSION_ACCOUNT_KEY)
 # The once-said notice that a profile beyond the first had its session removed.
@@ -498,6 +540,105 @@ class LinkedInClient:
             if conn:
                 conn.close()
         return value if isinstance(value, dict) and value.get("vanity") else None
+
+    def remember_member_urn(self, urn: str) -> bool:
+        """
+        Store the creator's member URN on the saved account, if it is one.
+
+        The URN only ever lives beside the vanity it belongs to, so this refuses
+        when no account (with a vanity) is saved: a member id without the account
+        it names is the shape save_tokens already keeps out of the database.
+        Returns True when it was stored.
+        """
+        urn = (urn or "").strip()
+        if not MEMBER_URN_PATTERN.fullmatch(urn):
+            return False
+        conn = get_db()
+        try:
+            row = conn.execute(
+                "SELECT value FROM settings WHERE key = ?", (SESSION_ACCOUNT_KEY,)
+            ).fetchone()
+            try:
+                account = json.loads(row["value"]) if row and row["value"] else None
+            except (TypeError, ValueError):
+                account = None
+            if not isinstance(account, dict) or not account.get("vanity"):
+                return False
+            account["member_urn"] = urn
+            with conn:
+                conn.execute(
+                    "INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)",
+                    (SESSION_ACCOUNT_KEY, json.dumps(account)),
+                )
+            return True
+        finally:
+            conn.close()
+
+    def resolve_owner_member_urn(self) -> Optional[str]:
+        """
+        Read the creator's own author id from /voyager/api/me, once, and store it.
+
+        The bridge once read this id from the creator's profile page; LinkedIn
+        stopped putting it there, and the creator's own /me is the only source
+        left. Reading it is an authenticated request, so it passes the same
+        egress gate as the send and is made only as part of a send the creator
+        asked for, never a background poll or a timer: the passive-observer
+        boundary (the extension still reaches nothing) is kept, and the one new
+        call is the one the creator's Send already implies. The id is stored on
+        the saved account, so this resolves at most once per session; later sends
+        read the stored id and call nothing.
+        """
+        tokens = self.get_tokens()
+        li_at = tokens.get("li_at", "")
+        jsessionid = tokens.get("JSESSIONID", "")
+        if not li_at or not jsessionid:
+            return None
+        # A sandbox or mock session names no real account and reaches no network.
+        if li_at.startswith(("mock_", "sandbox_", "test_")):
+            return None
+        if not self.circuit_breaker.can_execute():
+            return None
+        refusal = egress_guard("voyager/api/me (author id)")
+        if refusal is not None:
+            return None
+        headers = self.build_headers(tokens)
+        cookies = {"li_at": li_at, "JSESSIONID": jsessionid}
+        try:
+            res = requests.get(f"{self.base_url}/me", headers=headers, cookies=cookies, timeout=6)
+        except Exception:
+            return None
+        if res.status_code != 200:
+            # A challenge here is the same signal it is anywhere else; anything
+            # else is left alone, so a resolve that simply found nothing does not
+            # trip the breaker and block the send that is about to try.
+            if res.status_code in (401, 403):
+                self.circuit_breaker.record_failure(status_code=res.status_code, reason=(res.text or "")[:100])
+            return None
+        self.circuit_breaker.record_success()
+        try:
+            data = res.json() if res.text else {}
+        except ValueError:
+            return None
+        urn = owner_urn_from_me(data)
+        if urn and self.remember_member_urn(urn):
+            return urn
+        return None
+
+    def ensure_member_urn(self) -> Optional[str]:
+        """
+        The saved account's member URN, resolved once from /me if not yet known.
+
+        Returns the stored id without any call when it is already known, and
+        None when there is no account to attach one to (readiness then says which
+        earlier step to fix). Resolving needs egress on, which a send already
+        requires, so on a studio with sending off this quietly does nothing.
+        """
+        account = self.session_account()
+        if account and account.get("member_urn"):
+            return account["member_urn"]
+        if not account or not account.get("vanity"):
+            return None
+        return self.resolve_owner_member_urn()
 
     def build_headers(self, tokens: dict) -> dict:
         jsessionid = tokens.get("JSESSIONID", "")

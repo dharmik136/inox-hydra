@@ -61,6 +61,56 @@ The fourth failure, and the only code change in this track.
   new passes on the change alone.
 - Review outcome: accepted.
 
+## What the first live rehearsal found
+
+The owner ran the live rehearsal on their real account. Two findings.
+
+- Finding 1 (C1 holds). The send refused rather than invent a success: readiness
+  returned `author_unknown` and nothing was posted, because the studio did not
+  know the owner's member id. The honest-state work above did exactly its job on
+  a real account. No post was made.
+- Finding 2 (the capture broke). The reason the id was unknown is that LinkedIn
+  stopped putting it on the profile page. The bridge read the member id from the
+  owner's own profile (`own_pages.js`), and on the owner's live profile there are
+  now no `code` blocks, no `publicIdentifier` and no `fsd_profile` id anywhere in
+  the HTML or in the React props the extension may read. The only id left on the
+  page is a numeric `urn:li:member:<id>`. So page reading can no longer supply the
+  author id, and a stale instruction told the owner to "press Sync" for an id the
+  page no longer holds.
+
+## C2: the author id is resolved from the creator's own /me (rehearsal finding)
+
+- Decision. Source the id from the creator's own `/voyager/api/me` instead of the
+  page. Chosen over a one-time manual entry and over shelving the feature, with
+  the owner, knowing their account was flagged for scripted access the day before,
+  so the cost of one added request was weighed deliberately.
+- Boundary. The lookup is an authenticated request, so it is not done by the
+  extension (which still reaches nothing, keeping the passive-observer boundary
+  intact and `tests/test_passive_observer_boundary.py` green) and it is not done
+  on a timer or a poll. It is done by the backend, behind the same egress gate as
+  the send (`egress_guard`), and only from the send route the moment the creator
+  presses Send. `/me` is about the creator alone, so any profile id in it is
+  unambiguously theirs, which a profile page cannot promise.
+- Change. `studio/backend/linkedin_client.py`: `owner_urn_from_me` reads the id
+  from a `/me` reply (preferring `fsd_profile`, rewriting the `miniProfile` forms
+  that carry the same id, keeping `person`/`member` as a last resort);
+  `resolve_owner_member_urn` fetches `/me` once behind the gate and stores the id;
+  `ensure_member_urn` returns the stored id and resolves only when it is not yet
+  known. `studio/backend/app.py`: the send route calls `ensure_member_urn()` before
+  readiness, so the id is resolved as part of the deliberate send; the
+  `author_unknown` sentence no longer tells the owner to press Sync for an id the
+  page cannot give. Stored on success, so `/me` is read at most once per session.
+- Tests. `tests/test_qc5_c_author_id_resolution.py` covers the extractor and the
+  resolve/remember/ensure steps (including that nothing leaves the process with
+  egress off). `tests/test_qc2_r6_linkedin_send.py` adds a `/me` responder to the
+  loopback LinkedIn and
+  `test_the_member_id_is_resolved_from_me_when_the_bridge_did_not_send_it`, which
+  sends with no synced id and asserts the id resolved from `/me` is the one named
+  as the author and is then stored.
+- Still the owner's to verify live: that a real `/me` on the owner's account
+  yields a usable id and that the resolved author is accepted by normShares. The
+  rehearsal below resumes once the extension is reloaded and sending is on.
+
 ## The owner's rehearsal (an owner action)
 
 The live run is the owner's, on the owner's own account, with the one-time risk

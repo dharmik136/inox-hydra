@@ -12,6 +12,11 @@ released. Version numbers follow `studio/__version__.py`.
   (a changed reply, or an error returned with a success code), the studio says
   the post may or may not be held and to check your scheduled posts on LinkedIn
   before sending again, instead of reporting a send that may not have happened.
+- Send to LinkedIn can now find your member id, which LinkedIn needs to name you
+  as a post's author, even when it is no longer on your profile page. When it is
+  not already known, the studio reads it once from your own account the first
+  time you send with sending switched on, and remembers it. Nothing new is read
+  in the background: it happens only as part of a send you asked for.
 
 ## 2.16.0
 
