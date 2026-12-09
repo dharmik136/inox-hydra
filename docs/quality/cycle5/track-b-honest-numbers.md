@@ -13,13 +13,15 @@ home but not `XDG_CONFIG_HOME`, where the autostart file lives.
 
 - Change: `tests/conftest.py` now redirects `XDG_CONFIG_HOME` and `XDG_DATA_HOME`
   to throwaway directories for the session, alongside the existing
-  `INOX_HYDRA_HOME` sandbox, and removes them at the end.
+  `INOX_HYDRA_HOME` sandbox, and removes them at the end. The redirect is
+  unconditional, not only when the variables are unset: a CI runner (and some
+  desktops) set `XDG_CONFIG_HOME` to the real `~/.config`, and honouring that
+  left the real autostart file exposed. The first push failed this way in CI
+  before the redirect was made unconditional.
 - Test: `tests/test_qc5_b_autostart_isolation.py`. The first guard fails if the
   session's autostart directory is the real one; the second fails if enabling
-  autostart during a test changes the real file.
-- Falsified: with the redirection removed, a bare run (`XDG_CONFIG_HOME` unset)
-  writes the real `~/.config/autostart`; with it in place the real file's
-  modification time is unchanged across the run.
+  autostart during a test changes the real file. Both were falsified by running
+  with `XDG_CONFIG_HOME` set to a real-style path, which is the CI condition.
 - Review outcome: accepted.
 
 ## S1: the no-ranking-by-score guard now covers the interface
@@ -136,10 +138,16 @@ after every queue action.
   gated on the rhythm, so it shows whether or not the rhythm has been read.
   `TodaySurface`'s Next out panel reads a live `fetchCadenceHealth` instead of
   the rhythm's dropped `queue`.
-- Tests: `tests/test_qc5_b_queue_next_14_days.py` (4): the health payload carries
-  the window count and the active slots; the count survives with no imported
-  posts; the rhythm payload no longer carries the block; and the Queue screen
-  reads the figure from the refreshed health payload. All four failed first.
-- Review outcome: accepted. One pre-existing, unrelated failure in
-  `test_scheduler_cadence.py::test_canonical_utc_db_storage` (a `POST /api/posts`
-  returns 400) reproduces on the main checkout and is not from this change.
+- Tests: `tests/test_qc5_b_queue_next_14_days.py` (3): the health payload carries
+  the window count (as a delta over two posts queued into it) and the active
+  slots; the rhythm payload no longer carries the block; and the Queue screen
+  reads the figure from the refreshed health payload. All failed first. The test
+  adds and removes only its own rows: an earlier version deleted all posts and
+  own_posts, which pulled the session's demo seed out from under the tests that
+  run after it (`test_studio_backend`, `test_rate_limiter`) and failed them in
+  CI. That taught the rule, now followed here.
+- Review outcome: accepted. CI also surfaced a pre-existing, unrelated
+  time-bomb, `test_scheduler_cadence.py::test_canonical_utc_db_storage`, which
+  hardcoded a `2026-11-15` scheduled date the queue refused once it fell into the
+  past (a 400 on every checkout, main included). It was fixed in passing to a
+  computed future date, so the release could go green; see the register.

@@ -35,6 +35,19 @@ to track 4 in cycle 4 and built there, verified green), and the colour cut
 would reshape a core payload across six readers for no change in any colour, so
 it was deferred to its own task and documented).
 
+### What the release CI surfaced
+
+Cutting 2.16.0 ran the full suite in CI, which caught three things the local,
+targeted runs had not. The autostart redirect was conditional and a CI runner
+sets `XDG_CONFIG_HOME` to the real `~/.config`, so the data-loss guard was
+skipped there; it is now unconditional. The Track B queue test deleted all posts
+and did not restore the session's demo seed, failing the tests that run after it;
+it now touches only its own rows. And a pre-existing time-bomb,
+`test_scheduler_cadence.py::test_canonical_utc_db_storage`, had hardcoded a
+`2026-11-15` date the queue refused once it was in the past, so it returned 400
+and failed on every checkout, main included; it was fixed in passing to a
+computed future date.
+
 ## Carried to a later cycle
 
 | Work | Why it waits |
