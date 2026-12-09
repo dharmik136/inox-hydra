@@ -319,7 +319,8 @@ def no_real_browser(monkeypatch):
 
 def pytest_unconfigure(config):
     """Cleans up the temporary session test sandbox."""
-    global _SESSION_TEST_HOME, _SESSION_CONFIG_HOME, _SESSION_DATA_HOME
+    # Read and clear through globals() below, so no `global` declaration is
+    # needed (and a bare one would be an unused-global lint error).
     for attr in ("_SESSION_TEST_HOME", "_SESSION_CONFIG_HOME", "_SESSION_DATA_HOME"):
         path = globals().get(attr)
         if path and os.path.isdir(path):
