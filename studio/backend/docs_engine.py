@@ -725,6 +725,7 @@ HELP_SECTIONS = [
             # Cycle 5: launch hardening (December 2026). The PRD, and one record
             # per track.
             "quality/CYCLE5_2026-12_PRD.md",
+            "quality/CYCLE5_REGISTER.md",
             "quality/cycle5/track-a-the-mark.md",
             "quality/cycle5/track-b-honest-numbers.md",
             "quality/cycle4/t1-bridge.md",

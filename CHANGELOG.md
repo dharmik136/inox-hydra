@@ -5,6 +5,38 @@ asks for an entry per release (`docs/PACKAGING_AND_MAINTENANCE_MASTER_PLAN.md`
 section 5.5); this file starts with the work since v2.5.2, which was never
 released. Version numbers follow `studio/__version__.py`.
 
+## 2.16.0
+
+Honest numbers on the screens that show them, and the product's own mark on the
+extension.
+
+### Before you use 2.16.0
+
+- **No database upgrade.** The schema stays at 43.
+- **No hand reload.** An extension loaded from the studio's folder reloads
+  itself when the studio is updated.
+
+### Changed
+
+- **The extension's icon is the product's mark.** The browser toolbar and the
+  store listing now carry the IH monogram the studio shows, in place of the
+  placeholder square.
+
+### Fixed
+
+- **"Next 14 days" keeps step with your queue.** The Queue's "Next 14 days" and
+  Today's "Queued, next 14 days" read how full the next two weeks are from the
+  live queue, so the count moves as soon as you queue a post, and it shows even
+  before you have imported any of your own posts, where it used to read "not
+  measured" beside a real queue.
+- **Patterns tells "no ratio" apart from "too few posts".** When a form has
+  enough posts on both sides but the posts without it have a median of zero
+  reactions, there is no ratio to divide by; Patterns now says that, instead of
+  saying there are not enough posts.
+- **The Patterns blurb says what the screen measures.** The navigation blurb and
+  the first-run help no longer describe a posting rhythm that lives on the Queue,
+  not on Patterns.
+
 ## 2.15.0
 
 The bot connects what you save, brings old ideas back, shows what you have,
