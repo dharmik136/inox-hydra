@@ -148,7 +148,7 @@ def test_parse_booking_message_single_product_and_omitted_optionals():
 # ---------------------------------------------------------------------------
 
 def test_api_add_prospect_defaults_source_to_manual():
-    resp = client.post("/api/leads", json={
+    resp = client.post("/api/leads/manual", json={
         "name": "Web Prospect", "company": MARKER_CO, "phone": "999", "interest": "OmniLead AI",
     })
     assert resp.status_code == 200, resp.text
@@ -159,7 +159,7 @@ def test_api_add_prospect_defaults_source_to_manual():
 
 
 def test_api_add_prospect_requires_a_name():
-    resp = client.post("/api/leads", json={"company": MARKER_CO})
+    resp = client.post("/api/leads/manual", json={"company": MARKER_CO})
     assert resp.status_code == 422  # name is required by the model
 
 

@@ -468,14 +468,15 @@ UI_SRC = os.path.join(REPO_ROOT, "studio", "ui", "src")
 # stays 48.
 # ---------------------------------------------------------------------------
 # Selling through the studio: a lead can be a sales prospect, not only a
-# LinkedIn engager, so two paths are added, both pressed by the Leads stream's
-# Add a prospect panel. /api/leads/booking reads a pasted website booking, and
-# /api/leads/import-csv imports a list of firms. POST /api/leads (a prospect by
-# hand) shares the existing /api/leads path, so it adds no path. Total
-# 242 -> 244, reached 194 -> 196, unreachable stays 48.
+# LinkedIn engager, so three paths are added, every one pressed by the Leads
+# stream's Add a prospect panel. POST /api/leads/manual adds a prospect by
+# hand (a new path, not the removed POST /api/leads, which wiped notes and
+# skipped the engagement gate; see test_qc2_r2_route_surface). /api/leads/booking
+# reads a pasted website booking, and /api/leads/import-csv imports a list of
+# firms. Total 242 -> 245, reached 194 -> 197, unreachable stays 48.
 # ---------------------------------------------------------------------------
-TOTAL_API_PATHS = 244
-REACHED_BY_INTERFACE = 196
+TOTAL_API_PATHS = 245
+REACHED_BY_INTERFACE = 197
 UNREACHABLE = 48
 
 ROUTER_DIR = os.path.join(REPO_ROOT, "studio", "backend", "routers")

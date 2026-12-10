@@ -197,13 +197,19 @@ class BookingImport(BaseModel):
     contact_channel: Optional[str] = None
 
 
-@router.post("/api/leads", tags=["Inbound CRM"])
+@router.post("/api/leads/manual", tags=["Inbound CRM"])
 def add_prospect(payload: ProspectCreate):
     """
     Save one prospect by hand, into the same store as a LinkedIn-captured lead.
     Carries the sales facts a prospect leaves (phone, email, city, industry,
     which offering they asked about, how to reach them). Source defaults to
     manual when the caller does not say where the prospect came from.
+
+    This is a new path, not the removed POST /api/leads: that one wiped a
+    lead's notes and skipped the engagement gate (see test_qc2_r2_route_surface)
+    and stays gone. Selling through the studio means a lead can be entered by
+    hand on purpose, so this route is explicit about being that, and validates
+    its body rather than taking a raw lead.
     """
     data = payload.model_dump(exclude_none=True)
     data.setdefault("source", "manual")

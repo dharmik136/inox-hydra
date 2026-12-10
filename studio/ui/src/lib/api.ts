@@ -550,7 +550,7 @@ export interface ProspectInput {
 
 /** Adds one prospect by hand. The server records the source as manual unless one is given. */
 export async function addProspect(input: ProspectInput): Promise<{ status: string; id: string }> {
-  return call("/api/leads", { method: "POST", body: JSON.stringify(input) });
+  return call("/api/leads/manual", { method: "POST", body: JSON.stringify(input) });
 }
 
 /** Saves a prospect from a pasted website booking message. */
