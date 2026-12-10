@@ -467,8 +467,15 @@ UI_SRC = os.path.join(REPO_ROOT, "studio", "ui", "src")
 # collection presses. Total 241 -> 242, reached 193 -> 194, unreachable
 # stays 48.
 # ---------------------------------------------------------------------------
-TOTAL_API_PATHS = 242
-REACHED_BY_INTERFACE = 194
+# Selling through the studio: a lead can be a sales prospect, not only a
+# LinkedIn engager, so two paths are added, both pressed by the Leads stream's
+# Add a prospect panel. /api/leads/booking reads a pasted website booking, and
+# /api/leads/import-csv imports a list of firms. POST /api/leads (a prospect by
+# hand) shares the existing /api/leads path, so it adds no path. Total
+# 242 -> 244, reached 194 -> 196, unreachable stays 48.
+# ---------------------------------------------------------------------------
+TOTAL_API_PATHS = 244
+REACHED_BY_INTERFACE = 196
 UNREACHABLE = 48
 
 ROUTER_DIR = os.path.join(REPO_ROOT, "studio", "backend", "routers")
