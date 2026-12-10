@@ -25,6 +25,18 @@ Learn what Copy and mark posted, Queue it and Send to LinkedIn each do, and whic
 
 The dialog itself says of the first two: NEITHER OF THOSE TWO SENDS ANYTHING. BOTH WRITE TO THIS MACHINE ONLY.
 
+## Recommended: schedule it on LinkedIn yourself
+
+This is the way to have LinkedIn hold your post and publish it at a set time, even with this computer asleep, without the account risk that **Send to LinkedIn** carries. You approve the post here, the bridge places it in LinkedIn's own composer, and you use LinkedIn's own **Schedule** to set the time. Nothing automated touches your account: you press **Schedule** yourself, in LinkedIn's own interface.
+
+1. Write and **Save** the post in the Composer.
+2. Open the Inox Hydra Bridge side panel in the browser you are signed in to LinkedIn on. The post is already in the panel's box; if not, paste it.
+3. With LinkedIn open in that browser's active tab, press **Insert into LinkedIn Composer**. The bridge opens LinkedIn's post box and puts your text in it. It does not post or schedule anything.
+4. In LinkedIn's post box, press the clock (**Schedule**) control at the bottom, pick a time between 10 minutes and about three months away, and press **Schedule**. LinkedIn now holds the post and publishes it at that time.
+5. Open the post once after it publishes, and the studio links it to your record (see [Start a new post, or find one you wrote earlier](start-a-new-post-or-find-an-earlier-one.md)).
+
+This uses only LinkedIn's own interface for the publish itself, so it stays within how LinkedIn expects a person to post. **Send to LinkedIn** below reaches the same held-and-published result through LinkedIn's private scheduling API instead, which is one press but is outside LinkedIn's published terms; prefer this path unless you have a specific reason not to.
+
 ## Post it now: Copy and mark posted
 
 **Copy and mark posted** is the orange button, the main action.
@@ -47,6 +59,8 @@ Press **Queue it**, beside **Copy and mark posted**. The strip shows the time, f
 
 > [!WARNING]
 > This is the only control that sends to your real LinkedIn account. The studio's own tests check it against a stand-in for LinkedIn, not the real one, so treat your first send as a test: send a post you are happy to see, then check your scheduled posts on LinkedIn.
+
+If you only want LinkedIn to hold and publish your post at a set time, use **Recommended: schedule it on LinkedIn yourself** above instead. It reaches the same result through LinkedIn's own composer, so it does not carry this account risk.
 
 1. Press **Publish**.
 2. Check **NEXT SLOT**. The request asks LinkedIn to publish at that time. It must be at least 10 minutes and at most about three months away.

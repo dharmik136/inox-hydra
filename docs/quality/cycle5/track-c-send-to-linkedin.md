@@ -111,6 +111,36 @@ The owner ran the live rehearsal on their real account. Two findings.
   yields a usable id and that the resolved author is accepted by normShares. The
   rehearsal below resumes once the extension is reloaded and sending is on.
 
+## C3: the recommended path is LinkedIn's own scheduler (proper direction)
+
+The id resolution (C2) unblocks the Voyager send, but the send is still a write
+to LinkedIn's private scheduling API with session cookies, which is the scripted
+access the owner's account was flagged for. C2 is the stopgap; this is the proper
+answer to "hold my post and publish it while the laptop sleeps".
+
+- Why not the official API. LinkedIn's official Posts API has no native
+  scheduling: a post is published when the call is made. Scheduling a post
+  through it would mean the studio running its own queue and firing at the set
+  time, which needs the machine awake and so loses the one thing the feature is
+  for. The only place a post is truly held server-side by LinkedIn is LinkedIn's
+  own composer (10 minutes to about 3 months ahead), the same window the Voyager
+  path uses.
+- The path. The creator approves the post here; the bridge places it in
+  LinkedIn's own composer (`content.js::injectIntoLinkedInComposer`, already
+  built); the creator presses LinkedIn's own Schedule and picks the time. It
+  holds and publishes server-side with the laptop off, uses only LinkedIn's own
+  interface for the publish, needs no member id, and does no automated write, so
+  it does not carry the account risk the Send warning names. It matches the
+  owner's standing rule: prepare offline, the creator clicks.
+- Change. `docs/help/publish-queue-or-send-to-linkedin.md` adds this as the
+  recommended way to schedule and reframes Send to LinkedIn as the one-press but
+  out-of-terms alternative. `studio/extension/sidepanel.html` adds the native
+  Schedule guidance (`sp-schedule-help`) beside Insert into LinkedIn Composer.
+  No automation was added to the page: the studio still never presses Post or
+  Schedule. `tests/test_extension.py` asserts the guidance ships. The Voyager
+  send stays off by default, first profile only, behind its risk acknowledgement,
+  with C1 and C2 keeping it honest for anyone who turns it on.
+
 ## The owner's rehearsal (an owner action)
 
 The live run is the owner's, on the owner's own account, with the one-time risk
