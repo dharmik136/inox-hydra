@@ -223,6 +223,19 @@ def import_booking(payload: BookingImport):
     on is kept when the caller passes it.
     """
     fields = parse_booking_message(payload.text)
+    if not fields.get("name"):
+        # Not every message from the site is a booking: a question or a plain
+        # greeting names no person and carries no number (those come from the
+        # chat itself, not the text). Rather than save a nameless row or return
+        # a bare "Name is required", say what to do.
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "That did not read as a booking: it names no person. A booking has a Name and a Phone "
+                "line. If it was a question or a greeting, add the prospect by hand with their name and "
+                "number."
+            ),
+        )
     if payload.contact_channel:
         fields["contact_channel"] = payload.contact_channel.strip().lower()
     result = add_lead(fields)

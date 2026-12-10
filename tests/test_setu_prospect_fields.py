@@ -184,6 +184,16 @@ def test_api_booking_without_a_name_is_refused():
     assert resp.status_code == 400
 
 
+def test_api_booking_rejects_a_pasted_question_with_guidance():
+    # A site "ask a question" WhatsApp opener names no person and has no phone
+    # line (those come from the chat itself). It is not a booking, and the
+    # refusal says what to do instead of saving a nameless row.
+    question = "Namaste, I have a question about OmniLead AI: does it read voice notes?"
+    resp = client.post("/api/leads/booking", json={"text": question})
+    assert resp.status_code == 400
+    assert "names no person" in resp.json()["detail"]
+
+
 # ---------------------------------------------------------------------------
 # The export carries the fields
 # ---------------------------------------------------------------------------
