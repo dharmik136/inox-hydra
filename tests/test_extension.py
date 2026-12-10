@@ -87,6 +87,11 @@ def test_popup_and_sidepanel_dom_integrity():
     assert "panel-crm" in sidepanel_html
     assert "btn-inject-composer" in sidepanel_html
     assert "sp-text" in sidepanel_html
+    # The recommended, no-automation path tells the creator to use LinkedIn's
+    # own Schedule after inserting, so LinkedIn holds the post without the studio
+    # driving anything on their behalf.
+    assert "sp-schedule-help" in sidepanel_html
+    assert "Schedule" in sidepanel_html
 
 
 def test_extension_packaging_zip():

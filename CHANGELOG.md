@@ -5,6 +5,19 @@ asks for an entry per release (`docs/PACKAGING_AND_MAINTENANCE_MASTER_PLAN.md`
 section 5.5); this file starts with the work since v2.5.2, which was never
 released. Version numbers follow `studio/__version__.py`.
 
+## Unreleased
+
+- Send to LinkedIn now treats LinkedIn's reply as a confirmed schedule only when
+  it carries the post's share id. If LinkedIn answers but does not confirm one
+  (a changed reply, or an error returned with a success code), the studio says
+  the post may or may not be held and to check your scheduled posts on LinkedIn
+  before sending again, instead of reporting a send that may not have happened.
+- Send to LinkedIn can now find your member id, which LinkedIn needs to name you
+  as a post's author, even when it is no longer on your profile page. When it is
+  not already known, the studio reads it once from your own account the first
+  time you send with sending switched on, and remembers it. Nothing new is read
+  in the background: it happens only as part of a send you asked for.
+
 ## 2.16.0
 
 Honest numbers on the screens that show them, and the product's own mark on the

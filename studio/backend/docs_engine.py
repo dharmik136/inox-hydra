@@ -728,6 +728,7 @@ HELP_SECTIONS = [
             "quality/CYCLE5_REGISTER.md",
             "quality/cycle5/track-a-the-mark.md",
             "quality/cycle5/track-b-honest-numbers.md",
+            "quality/cycle5/track-c-send-to-linkedin.md",
             "quality/cycle4/t1-bridge.md",
             # Track 1, phase 2: one bridge per browser, and no reload by hand.
             "quality/cycle4/t1-phase2.md",

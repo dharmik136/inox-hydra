@@ -2539,8 +2539,9 @@ def send_readiness() -> Dict[str, Any]:
     if not account.get("member_urn"):
         return verdict("author_unknown", (
             "The studio does not know your LinkedIn member id yet, which LinkedIn needs to name you as "
-            "the author. Open your own LinkedIn profile in the bridge browser, then press Sync LinkedIn "
-            "Session in the extension."
+            "the author. It is read once from your own LinkedIn profile the first time you send with "
+            "sending switched on; if this persists, your saved session may have expired, so sign in to "
+            "LinkedIn again and press Sync LinkedIn Session in the bridge."
         ))
     if not _risk_acknowledged():
         # One-time per installation, not per send or per post: once acknowledged,
@@ -2745,6 +2746,15 @@ def stage_post_to_linkedin(post_id: str, req: StagePostRequest):
 
     if not content.strip():
         raise HTTPException(status_code=400, detail="This post has no content to send.")
+
+    # The creator's own member id is what LinkedIn needs to name as the author.
+    # The bridge once read it from their profile page; LinkedIn stopped putting
+    # it there, so when it is not yet known it is fetched once from the
+    # creator's own /voyager/api/me, through the same egress gate as the send
+    # and only because the creator pressed Send. Stored on success, so this is
+    # a one-time cost per session; a refusal or a miss here changes nothing and
+    # leaves readiness, next, to say what to do.
+    linkedin_client.ensure_member_urn()
 
     # The account, before anything leaves. No session is a refusal here, not
     # a mock run reported as a send; and the confirmation must have named the

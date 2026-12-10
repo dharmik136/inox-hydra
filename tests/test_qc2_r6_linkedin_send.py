@@ -48,6 +48,11 @@ class FakeLinkedIn:
     def __init__(self):
         self.requests = []
         self.reply = (201, {"value": {"urn": "urn:li:share:7100000000000000001"}})
+        # What GET /voyager/api/me answers when the send resolves the author id.
+        # Empty by default, so a session with no member id stays unresolved and
+        # the author_unknown refusal is still exercised; a test that wants the
+        # id resolved sets this to a reply that carries one.
+        self.me = (200, {})
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -56,6 +61,17 @@ class FakeLinkedIn:
                 body = self.rfile.read(length).decode("utf-8")
                 fake.requests.append({"path": self.path, "body": json.loads(body), "cookie": self.headers.get("Cookie")})
                 status, answer = fake.reply
+                data = json.dumps(answer).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):  # noqa: N802
+                # Only /me is answered, and it is not recorded: the tests that
+                # count requests count the one that reaches the account (POST).
+                status, answer = fake.me if self.path.endswith("/me") else (404, {})
                 data = json.dumps(answer).encode("utf-8")
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
@@ -250,15 +266,46 @@ def test_no_saved_session_is_refused_not_faked(creator, fake_linkedin):
 
 
 def test_an_unknown_member_urn_is_refused_with_what_to_do(creator, fake_linkedin):
+    # The bridge synced no member id and /me (empty by default here) resolves
+    # none, so the author stays unknown and nothing is sent.
     _sync(member_urn=None)
     post_id = _seed("nourn")
     readiness = _record(post_id)
     assert readiness["ready"] is False and readiness["code"] == "author_unknown"
-    assert "Open your own LinkedIn profile" in readiness["reason"]
+    assert "does not know your LinkedIn member id" in readiness["reason"]
     response = _send(post_id)
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "author_unknown"
     assert fake_linkedin.requests == []
+
+
+def test_the_member_id_is_resolved_from_me_when_the_bridge_did_not_send_it(creator, fake_linkedin):
+    """
+    LinkedIn stopped putting the creator's member id in their profile page, so
+    the bridge can no longer read it there and syncs a session without one. The
+    send then resolves it once from the creator's own /voyager/api/me, through
+    the same egress gate, names it as the author, and stores it. The id arrives
+    as a miniProfile entity, under a different entity type, and is rewritten to
+    the fsd_profile the scheduler wants.
+    """
+    _sync(member_urn=None)
+    resolved = "ACoAABridgeMissing01"
+    fake_linkedin.me = (200, {"included": [{
+        "$type": "com.linkedin.voyager.identity.shared.MiniProfile",
+        "entityUrn": f"urn:li:fs_miniProfile:{resolved}",
+        "publicIdentifier": VANITY,
+    }]})
+    post_id = _seed("resolved")
+
+    response = _send(post_id)
+
+    assert response.status_code == 200, response.text
+    # Only the POST reached the account; the /me GET is not counted.
+    assert len(fake_linkedin.requests) == 1
+    assert fake_linkedin.requests[0]["body"]["author"] == f"urn:li:fsd_profile:{resolved}"
+    # Stored, so readiness is now ready and a later send calls /me no more.
+    assert app_module.linkedin_client.session_account()["member_urn"] == f"urn:li:fsd_profile:{resolved}"
+    assert _record(post_id)["ready"] is True
 
 
 def test_a_session_for_another_account_is_refused(creator, fake_linkedin):
