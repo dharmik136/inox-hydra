@@ -29,7 +29,9 @@ def test_phase2_leads_export_csv_endpoint():
     expected_headers = [
         "ID", "Name", "Headline", "Company", "Seniority Level",
         "ICP Score", "Qualification Tier", "Status", "Profile URL",
-        "Engagement Type", "Notes", "Created At"
+        "Engagement Type", "Notes", "Created At",
+        "Phone", "Email", "City", "Industry", "Interest", "Source",
+        "Contact Channel", "Preferred Time"
     ]
     assert headers == expected_headers
 

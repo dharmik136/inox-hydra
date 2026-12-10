@@ -61,6 +61,86 @@ LEAD_STATUS_TO_PIPELINE = {
     "Meeting Booked": "CONVERTED",
 }
 
+# What a sales prospect leaves, beyond a LinkedIn engager's post: a way to reach
+# them, where they are, what their business sells, which offering they asked
+# about, how they got in touch and when to call. All optional, each a plain
+# string the creator fills; a lead captured from LinkedIn simply has none set
+# until they are added. The map is field name to its length cap.
+PROSPECT_TEXT_FIELDS = {
+    "phone": 40,
+    "email": 200,
+    "city": 120,
+    "industry": 200,
+    "interest": 120,
+    "source": 40,
+    "contact_channel": 40,
+    "preferred_time": 120,
+}
+# Folded to lower case so a filter or a duplicate check does not split on case.
+_PROSPECT_LOWER_FIELDS = {"email", "source", "contact_channel"}
+
+
+def _prospect_fields(lead_data: Dict) -> Dict[str, Optional[str]]:
+    """The optional prospect columns, cleaned to what the schema holds, or None."""
+    out: Dict[str, Optional[str]] = {}
+    for field, limit in PROSPECT_TEXT_FIELDS.items():
+        value = clip((lead_data.get(field) or "").strip(), limit)
+        if field in _PROSPECT_LOWER_FIELDS:
+            value = value.lower()
+        out[field] = value or None
+    return out
+
+
+# The booking message the Setu demo site builds for WhatsApp or email. It is a
+# fixed shape, so it is read by its labels rather than guessed at. The first
+# line names the product; the rest are "Label: value" lines, the optional ones
+# present only when filled. Kept here, next to the columns it fills, so the two
+# stay in step if the site's wording changes.
+_BOOKING_LABELS = {
+    "name": "name",
+    "company": "company",
+    "phone": "phone",
+    "city": "city",
+    "we sell": "industry",
+    "best time to call": "preferred_time",
+    "note": "notes",
+}
+
+
+def parse_booking_message(text: str) -> Dict[str, Optional[str]]:
+    """
+    Read a Setu demo-site booking message into lead fields.
+
+    The site sends the same message by WhatsApp or email and stores nothing
+    itself, so a booking reaches the studio as pasted text. This reads it back:
+    whatever the first line names becomes `interest`, kept verbatim, each
+    "Label: value" line fills its column, and `source` is set to
+    website_booking. Returns the fields it found; a line it does not recognise
+    is ignored, and a missing optional line simply leaves its column unset.
+    """
+    fields: Dict[str, Optional[str]] = {"source": "website_booking"}
+    if not text:
+        return fields
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        low = line.lower()
+        if "demonstration of" in low and "interest" not in fields:
+            # Whatever the message names is kept verbatim as the interest. The
+            # studio holds no fixed list of a creator's offerings, so it does
+            # not translate the named product into a code of its own.
+            named = line.split("demonstration of", 1)[1].strip().rstrip(".").strip()
+            if named:
+                fields["interest"] = named
+            continue
+        if ":" in line:
+            label, _, value = line.partition(":")
+            key = _BOOKING_LABELS.get(label.strip().lower())
+            if key and value.strip():
+                fields[key] = value.strip()
+    return fields
+
 
 def list_leads(status: Optional[str] = None, search: Optional[str] = None) -> List[Dict[str, Any]]:
     conn = get_db()
@@ -200,9 +280,11 @@ def add_lead(lead_data: Dict) -> Dict:
         # only the first meant a lead created as "Meeting Booked" showed as converted
         # in the list and NEW in the funnel.
         initial_status = lead_data.get("status", "New Lead")
+        extra = _prospect_fields(lead_data)
         c.execute("""
-        INSERT INTO leads (id, name, headline, company, profile_url, engagement_type, post_id, status, lead_status, notes)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO leads (id, name, headline, company, profile_url, engagement_type, post_id, status, lead_status, notes,
+                           phone, email, city, industry, interest, source, contact_channel, preferred_time)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             lead_id,
             name,
@@ -213,7 +295,15 @@ def add_lead(lead_data: Dict) -> Dict:
             lead_data.get("post_id", ""),
             initial_status,
             LEAD_STATUS_TO_PIPELINE.get(initial_status, "NEW"),
-            notes
+            notes,
+            extra["phone"],
+            extra["email"],
+            extra["city"],
+            extra["industry"],
+            extra["interest"],
+            extra["source"],
+            extra["contact_channel"],
+            extra["preferred_time"],
         ))
         conn.commit()
         conn.close()
@@ -278,9 +368,11 @@ def batch_add_leads(leads_list: List[Dict]) -> Dict:
                 ))
                 updated_count += 1
             else:
+                extra = _prospect_fields(l)
                 c.execute("""
-                INSERT INTO leads (id, name, headline, company, profile_url, engagement_type, post_id, status, lead_status, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO leads (id, name, headline, company, profile_url, engagement_type, post_id, status, lead_status, notes,
+                                   phone, email, city, industry, interest, source, contact_channel, preferred_time)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     l_id,
                     name,
@@ -297,7 +389,15 @@ def batch_add_leads(leads_list: List[Dict]) -> Dict:
                     # the list filters on status and the funnel reads
                     # lead_status.
                     LEAD_STATUS_TO_PIPELINE.get(l.get("status", "New Lead"), "NEW"),
-                    notes
+                    notes,
+                    extra["phone"],
+                    extra["email"],
+                    extra["city"],
+                    extra["industry"],
+                    extra["interest"],
+                    extra["source"],
+                    extra["contact_channel"],
+                    extra["preferred_time"],
                 ))
                 added_count += 1
             
@@ -513,7 +613,11 @@ def export_leads_csv(status: Optional[str] = None, search: Optional[str] = None)
     writer.writerow([
         "ID", "Name", "Headline", "Company", "Seniority Level",
         "ICP Score", "Qualification Tier", "Status", "Profile URL",
-        "Engagement Type", "Notes", "Created At"
+        "Engagement Type", "Notes", "Created At",
+        # The sales-prospect columns, appended so the older columns keep their
+        # places and a reader that wants only them still works.
+        "Phone", "Email", "City", "Industry", "Interest", "Source",
+        "Contact Channel", "Preferred Time"
     ])
     for l in leads:
         score = float(l.get("icp_score") or 0.0)
@@ -535,6 +639,14 @@ def export_leads_csv(status: Optional[str] = None, search: Optional[str] = None)
             l.get("profile_url", ""),
             l.get("engagement_type", ""),
             l.get("notes", ""),
-            l.get("created_at", "")
+            l.get("created_at", ""),
+            l.get("phone", "") or "",
+            l.get("email", "") or "",
+            l.get("city", "") or "",
+            l.get("industry", "") or "",
+            l.get("interest", "") or "",
+            l.get("source", "") or "",
+            l.get("contact_channel", "") or "",
+            l.get("preferred_time", "") or ""
         )])
     return output.getvalue()

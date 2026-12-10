@@ -2423,6 +2423,38 @@ def _migrate_item_reminders(cursor: sqlite3.Cursor) -> None:
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_item_reminders_due ON item_reminders(told_at, remind_at)")
 
 
+def _migrate_setu_prospect_fields(cursor: sqlite3.Cursor) -> None:
+    """
+    Migration 44:
+    A lead can hold what a sales prospect leaves, not only a LinkedIn engager.
+
+    The leads table grew up around people who engaged with the creator's posts:
+    a name, a headline, a company, the post they touched. A prospect for
+    something the creator sells arrives with other facts, and from other places:
+    a phone and an email to reach them on, the town they are in, what their
+    business sells, which offering they asked about, how they got in touch and
+    through which channel, and when they said to call. These are plain, optional
+    columns, so nothing already stored changes and no value is forced on an
+    older row. What goes in them, and which offerings exist, is the creator's
+    data and not fixed here: each column holds the creator's own word for it.
+    """
+    cursor.execute("PRAGMA table_info(leads)")
+    existing = {row[1] for row in cursor.fetchall()}
+    additions = {
+        "phone": "TEXT",
+        "email": "TEXT",
+        "city": "TEXT",
+        "industry": "TEXT",
+        "interest": "TEXT",
+        "source": "TEXT",
+        "contact_channel": "TEXT",
+        "preferred_time": "TEXT",
+    }
+    for name, ddl in additions.items():
+        if name not in existing:
+            cursor.execute(f"ALTER TABLE leads ADD COLUMN {name} {ddl}")
+
+
 MIGRATIONS: List[Tuple[int, str, Payload]] = [
     (2, "Migrate inspirations to viral_templates and drop inspirations table", _migrate_inspirations),
     (3, "Create internal_sheet_issues table for visual screen concept identification", _migrate_internal_sheet),
@@ -2486,6 +2518,8 @@ MIGRATIONS: List[Tuple[int, str, Payload]] = [
      _migrate_files_and_albums),
     (43, "A reminder asked for on the phone brings an item back at the moment picked, and goes when its item is "
          "removed", _migrate_item_reminders),
+    (44, "A lead can hold a sales prospect's phone, email, city, industry, interest, source, contact channel "
+         "and preferred time, not only a LinkedIn engager's post", _migrate_setu_prospect_fields),
 ]
 
 SCHEMA_VERSION = BASELINE_VERSION + len(MIGRATIONS)

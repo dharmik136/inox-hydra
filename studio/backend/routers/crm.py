@@ -23,6 +23,7 @@ try:
         delete_lead,
         generate_dm_script,
         export_leads_csv,
+        parse_booking_message,
     )
     from ..crm import ICPScoringEngine, ReverseCRMManager, reverse_crm, qualification_tier, MAX_CRM_COMMENT_LENGTH
     from .. import onboarding, retention, ingest_contract, changes
@@ -40,6 +41,7 @@ except (ImportError, ValueError):
         delete_lead,
         generate_dm_script,
         export_leads_csv,
+        parse_booking_message,
     )
     from crm import ICPScoringEngine, ReverseCRMManager, reverse_crm, qualification_tier, MAX_CRM_COMMENT_LENGTH
     import onboarding
@@ -165,6 +167,71 @@ def export_leads_csv_route(status: Optional[str] = None, search: Optional[str] =
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=linkedin_studio_crm_leads.csv"}
     )
+
+
+class ProspectCreate(BaseModel):
+    """A lead added by hand, with the facts a sales prospect carries. Only the
+    name is required; what is not given is left unset on the row."""
+    name: str
+    company: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    city: Optional[str] = None
+    industry: Optional[str] = None
+    interest: Optional[str] = None
+    source: Optional[str] = None
+    contact_channel: Optional[str] = None
+    preferred_time: Optional[str] = None
+    headline: Optional[str] = None
+    profile_url: Optional[str] = None
+    notes: Optional[str] = None
+    status: Optional[str] = None
+
+
+class BookingImport(BaseModel):
+    """A booking message pasted from WhatsApp or email, as the Setu demo site
+    builds it. contact_channel is how it arrived, when the creator knows."""
+    text: str
+    contact_channel: Optional[str] = None
+
+
+@router.post("/api/leads", tags=["Inbound CRM"])
+def add_prospect(payload: ProspectCreate):
+    """
+    Save one prospect by hand, into the same store as a LinkedIn-captured lead.
+    Carries the sales facts a prospect leaves (phone, email, city, industry,
+    which offering they asked about, how to reach them). Source defaults to
+    manual when the caller does not say where the prospect came from.
+    """
+    data = payload.model_dump(exclude_none=True)
+    data.setdefault("source", "manual")
+    result = add_lead(data)
+    if result.get("status") != "success":
+        raise HTTPException(status_code=400, detail=result.get("message") or "Could not save the prospect.")
+    return result
+
+
+@router.post("/api/leads/booking", tags=["Inbound CRM"])
+def import_booking(payload: BookingImport):
+    """
+    Save a prospect from a Setu demo-site booking message.
+
+    The site stores nothing itself and sends the booking by WhatsApp or email,
+    so it reaches the studio as pasted text. The message is read by its labels:
+    the product it names becomes the prospect's interest, each line fills its
+    column, and the source is recorded as the website. The channel it arrived
+    on is kept when the caller passes it.
+    """
+    fields = parse_booking_message(payload.text)
+    if payload.contact_channel:
+        fields["contact_channel"] = payload.contact_channel.strip().lower()
+    result = add_lead(fields)
+    if result.get("status") != "success":
+        raise HTTPException(
+            status_code=400,
+            detail=result.get("message") or "Could not read a prospect from that message.",
+        )
+    return {**result, "parsed": fields}
 
 
 def _engaged_post(lead_id: str, post_urn: str) -> Optional[str]:
