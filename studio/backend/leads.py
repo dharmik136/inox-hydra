@@ -142,6 +142,84 @@ def parse_booking_message(text: str) -> Dict[str, Optional[str]]:
     return fields
 
 
+# A column heading in a list, as different people write it, to the lead field
+# it fills. The headings are matched case folded and with runs of spaces or
+# underscores treated as one space, so "Company Name", "company_name" and
+# "COMPANY NAME" all land on company. A heading that matches nothing is left
+# out, so an extra column in someone's spreadsheet is ignored, not an error.
+_CSV_ALIASES = {
+    "name": {"name", "full name", "contact", "contact name", "contact person", "person", "lead", "lead name"},
+    "company": {"company", "company name", "firm", "business", "business name", "organisation",
+                "organization", "account", "party"},
+    "phone": {"phone", "phone number", "mobile", "mobile number", "contact number", "whatsapp",
+              "whatsapp number", "tel", "telephone", "number", "contact no", "mobile no"},
+    "email": {"email", "email address", "e mail", "mail", "email id"},
+    "city": {"city", "town", "location", "place", "area", "district"},
+    "industry": {"industry", "we sell", "sells", "category", "segment", "sector", "products",
+                 "product category", "trade", "line"},
+    "interest": {"interest", "product", "solution", "offering", "wants", "product interest"},
+    "headline": {"headline", "title", "designation", "role", "position", "job title"},
+    "notes": {"notes", "note", "remark", "remarks", "comment", "comments", "description"},
+    "profile_url": {"profile", "profile url", "linkedin", "linkedin url", "url", "website", "web"},
+}
+_REVERSE_ALIASES = {alias: field for field, aliases in _CSV_ALIASES.items() for alias in aliases}
+# The import-wide defaults a caller may set: a whole list is one source, and can
+# be tagged with one interest or one industry when its rows do not carry their own.
+_CSV_DEFAULTABLE = ("source", "interest", "industry")
+
+
+def _norm_header(heading: Optional[str]) -> str:
+    return re.sub(r"[\s_]+", " ", (heading or "").strip().lower())
+
+
+def parse_leads_csv(csv_text: str, defaults: Optional[Dict] = None) -> "tuple[List[Dict], List[Dict]]":
+    """
+    Read a CSV (or tab or semicolon separated) list into lead dictionaries.
+
+    A column is kept only when its heading is one this understands (see
+    `_CSV_ALIASES`); anything else is ignored. A row with no name is not a lead
+    and is skipped, with its line number and the reason, so an import says what
+    it did not take rather than inventing nameless rows. Import-wide defaults
+    (source, interest, industry) fill a field only when the row left it empty,
+    so a list of one kind of firm can be tagged in one go; source defaults to
+    competitor_list when the caller does not say. Returns (leads, skipped).
+    """
+    import csv
+    import io
+
+    defaults = defaults or {}
+    leads: List[Dict] = []
+    skipped: List[Dict] = []
+    if not csv_text or not csv_text.strip():
+        return leads, skipped
+    try:
+        dialect = csv.Sniffer().sniff(csv_text[:4096], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    reader = csv.DictReader(io.StringIO(csv_text), dialect=dialect)
+    header_map = {}
+    for heading in (reader.fieldnames or []):
+        field = _REVERSE_ALIASES.get(_norm_header(heading))
+        if field:
+            header_map[heading] = field
+    # Row 1 is the heading, so the first data row is line 2.
+    for line_no, raw in enumerate(reader, start=2):
+        lead: Dict[str, str] = {}
+        for src_col, field in header_map.items():
+            value = (raw.get(src_col) or "").strip()
+            if value:
+                lead[field] = value
+        for key in _CSV_DEFAULTABLE:
+            if defaults.get(key) and not lead.get(key):
+                lead[key] = defaults[key]
+        lead.setdefault("source", "competitor_list")
+        if not lead.get("name"):
+            skipped.append({"row": line_no, "reason": "no name"})
+            continue
+        leads.append(lead)
+    return leads, skipped
+
+
 def list_leads(status: Optional[str] = None, search: Optional[str] = None) -> List[Dict[str, Any]]:
     conn = get_db()
     try:

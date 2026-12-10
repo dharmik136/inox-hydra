@@ -24,6 +24,7 @@ try:
         generate_dm_script,
         export_leads_csv,
         parse_booking_message,
+        parse_leads_csv,
     )
     from ..crm import ICPScoringEngine, ReverseCRMManager, reverse_crm, qualification_tier, MAX_CRM_COMMENT_LENGTH
     from .. import onboarding, retention, ingest_contract, changes
@@ -42,6 +43,7 @@ except (ImportError, ValueError):
         generate_dm_script,
         export_leads_csv,
         parse_booking_message,
+        parse_leads_csv,
     )
     from crm import ICPScoringEngine, ReverseCRMManager, reverse_crm, qualification_tier, MAX_CRM_COMMENT_LENGTH
     import onboarding
@@ -245,6 +247,58 @@ def import_booking(payload: BookingImport):
             detail=result.get("message") or "Could not read a prospect from that message.",
         )
     return {**result, "parsed": fields}
+
+
+class CsvImport(BaseModel):
+    text: str
+    source: Optional[str] = None
+    interest: Optional[str] = None
+    industry: Optional[str] = None
+
+
+@router.post("/api/leads/import-csv", tags=["Inbound CRM"])
+def import_leads_csv(payload: CsvImport):
+    """
+    Import a list of prospects from a pasted or uploaded CSV.
+
+    A partner's list of a competitor's customers, or any spreadsheet of firms,
+    is read column by column: a heading this recognises fills its field and
+    anything else is left out. A row with no name is not a lead, so it is
+    reported rather than saved. The whole list can be tagged in one go with a
+    source (competitor_list by default), and with an interest or industry when
+    its rows do not carry their own. Duplicates are merged, so re-importing the
+    same list does not double it.
+    """
+    defaults = {}
+    if payload.source:
+        defaults["source"] = payload.source.strip().lower()
+    if payload.interest:
+        defaults["interest"] = payload.interest.strip()
+    if payload.industry:
+        defaults["industry"] = payload.industry.strip()
+    leads, skipped = parse_leads_csv(payload.text, defaults)
+    if not leads:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "No prospects with a name were found in that list. Check it has a column headed Name "
+                "(or Contact), one row per prospect."
+            ),
+        )
+    added = updated = 0
+    for start in range(0, len(leads), 500):
+        result = batch_add_leads(leads[start:start + 500])
+        if result.get("status") != "success":
+            raise HTTPException(status_code=400, detail=result.get("message") or "Could not import that list.")
+        added += result.get("added", 0)
+        updated += result.get("updated", 0)
+    return {
+        "status": "success",
+        "added": added,
+        "updated": updated,
+        "skipped": skipped,
+        "total": len(leads) + len(skipped),
+    }
 
 
 def _engaged_post(lead_id: str, post_urn: str) -> Optional[str]:

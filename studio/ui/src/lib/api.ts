@@ -530,6 +530,60 @@ export async function fetchLeads(status?: string): Promise<Lead[]> {
   return data.leads ?? [];
 }
 
+/** The fields a prospect can be entered with by hand. Only name is required. */
+export interface ProspectInput {
+  name: string;
+  company?: string;
+  phone?: string;
+  email?: string;
+  city?: string;
+  industry?: string;
+  interest?: string;
+  contact_channel?: string;
+  preferred_time?: string;
+  headline?: string;
+  profile_url?: string;
+  notes?: string;
+  status?: string;
+  source?: string;
+}
+
+/** Adds one prospect by hand. The server records the source as manual unless one is given. */
+export async function addProspect(input: ProspectInput): Promise<{ status: string; id: string }> {
+  return call("/api/leads", { method: "POST", body: JSON.stringify(input) });
+}
+
+/** Saves a prospect from a pasted website booking message. */
+export async function importBookingMessage(
+  text: string,
+  contactChannel?: string,
+): Promise<{ status: string; id: string; parsed: Record<string, string | null> }> {
+  return call("/api/leads/booking", {
+    method: "POST",
+    body: JSON.stringify({ text, contact_channel: contactChannel }),
+  });
+}
+
+/** What a CSV import did: how many were added or merged, and the rows it could not take. */
+export interface CsvImportResult {
+  status: string;
+  added: number;
+  updated: number;
+  skipped: { row: number; reason: string }[];
+  total: number;
+}
+
+/** Imports a list of prospects from pasted or uploaded CSV text. */
+export async function importLeadsCsv(
+  text: string,
+  defaults?: { source?: string; interest?: string; industry?: string },
+): Promise<CsvImportResult> {
+  return call("/api/leads/import-csv", {
+    method: "POST",
+    body: JSON.stringify({ text, ...(defaults ?? {}) }),
+  });
+}
+
 export interface LeadInteraction {
   id: number;
   post_id: string | null;

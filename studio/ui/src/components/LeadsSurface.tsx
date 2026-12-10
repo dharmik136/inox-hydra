@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowLeft, Copy, Download, ExternalLink, Loader2 } from "lucide-react";
+import { ArrowLeft, Copy, Download, ExternalLink, Loader2, Plus } from "lucide-react";
 import {
   DM_STYLES,
   LEADS_CSV_URL,
@@ -30,6 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { SearchFocus } from "@/lib/search";
 import { useRefresh } from "@/lib/refresh";
+import { AddProspectPanel } from "./AddProspectPanel";
 
 /** The timeline's lead: whether it was scored at all, and its tier under the one rule. */
 type DossierLead = Lead & { scored?: boolean; qualification_tier?: string };
@@ -79,6 +80,9 @@ export function LeadsSurface({ focus = null }: { focus?: SearchFocus | null } = 
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Whether the add-a-prospect panel is open. A lead no longer has to come from
+  // LinkedIn: it can be entered here, pasted from a booking, or imported as a list.
+  const [adding, setAdding] = useState(false);
   // Answers that arrive after the filters changed again are dropped.
   const request = useRef(0);
   const loadedRows = useRef(STREAM_PAGE);
@@ -173,7 +177,12 @@ export function LeadsSurface({ focus = null }: { focus?: SearchFocus | null } = 
   if (failed && !leads) return <Centered>LEAD PIPELINE UNAVAILABLE</Centered>;
   if (!leads) return <Centered>LOADING LEADS</Centered>;
   if (counts.total === 0) {
-    return <EmptyStream />;
+    return (
+      <>
+        <EmptyStream onAdd={() => setAdding(true)} />
+        {adding && <AddProspectPanel onClose={() => setAdding(false)} onChanged={reload} />}
+      </>
+    );
   }
 
   return (
@@ -191,6 +200,14 @@ export function LeadsSurface({ focus = null }: { focus?: SearchFocus | null } = 
             <p className="studio-meta text-[10px]">
               {counts.matching === counts.total ? counts.total : `${counts.matching} OF ${counts.total}`}
             </p>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="studio-meta flex items-center gap-1 text-[10px] text-ink-muted transition-colors hover:text-ink-primary"
+            >
+              <Plus className="size-3" strokeWidth={2} aria-hidden="true" />
+              Add
+            </button>
             {/* A download, not a fetch: the route streams a file, so the
                 browser is the right thing to hand it to. */}
             <a
@@ -314,6 +331,8 @@ export function LeadsSurface({ focus = null }: { focus?: SearchFocus | null } = 
           />
         ) : null}
       </div>
+
+      {adding && <AddProspectPanel onClose={() => setAdding(false)} onChanged={reload} />}
     </div>
   );
 }
@@ -1329,7 +1348,7 @@ function Centered({ children }: { children: React.ReactNode }) {
  * accepts --load-extension and ignores it, so listing it as an equal option
  * would send someone to the one browser where this silently does nothing.
  */
-function EmptyStream() {
+function EmptyStream({ onAdd }: { onAdd?: () => void }) {
   const [bridge, setBridge] = useState<BrowserBridge | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -1393,6 +1412,16 @@ function EmptyStream() {
           which posts are yours, so this stays empty until the bridge is running and you have
           confirmed your profile in Setup.
         </p>
+        {onAdd && (
+          <button
+            type="button"
+            onClick={onAdd}
+            className="mt-4 flex items-center gap-1.5 rounded-md bg-signal-orange px-3 py-1 text-[12px] font-medium text-on-signal transition-[filter] hover:brightness-110"
+          >
+            <Plus className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+            Add a prospect by hand
+          </button>
+        )}
 
         {failed ? (
           <p className="studio-meta mt-5 text-ink-muted">BROWSER DETECTION UNAVAILABLE</p>

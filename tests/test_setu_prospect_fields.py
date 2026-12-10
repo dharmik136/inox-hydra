@@ -26,7 +26,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import app as app_module  # noqa: E402
 from database import get_db  # noqa: E402
-from leads import add_lead, list_leads, parse_booking_message, export_leads_csv  # noqa: E402
+from leads import add_lead, list_leads, parse_booking_message, parse_leads_csv, export_leads_csv  # noqa: E402
 
 client = TestClient(app_module.app)
 
@@ -192,6 +192,77 @@ def test_api_booking_rejects_a_pasted_question_with_guidance():
     resp = client.post("/api/leads/booking", json={"text": question})
     assert resp.status_code == 400
     assert "names no person" in resp.json()["detail"]
+
+
+# ---------------------------------------------------------------------------
+# The CSV list importer
+# ---------------------------------------------------------------------------
+
+def test_parse_leads_csv_maps_aliased_headers_and_skips_nameless_rows():
+    csv_text = (
+        "Contact Name,Company Name,Mobile,Email,City,We Sell,Extra Column\n"
+        "Rajesh,Acme Pipes,9876543210,rajesh@acme.com,Surat,PVC pipes,ignore me\n"
+        ",No Name Co,111,,,,junk\n"
+        "Asha,Beta Signs,222,asha@beta.com,Rajkot,signage,x\n"
+    )
+    leads, skipped = parse_leads_csv(csv_text)
+    assert len(leads) == 2
+    assert len(skipped) == 1
+    assert skipped[0]["row"] == 3 and skipped[0]["reason"] == "no name"
+    first = leads[0]
+    assert first["name"] == "Rajesh"
+    assert first["company"] == "Acme Pipes"       # "Company Name" alias
+    assert first["phone"] == "9876543210"          # "Mobile" alias
+    assert first["industry"] == "PVC pipes"        # "We Sell" alias
+    assert first["source"] == "competitor_list"    # default when the caller is silent
+    assert "headline" not in first                 # unknown "Extra Column" is dropped
+
+
+def test_parse_leads_csv_defaults_fill_only_missing_fields():
+    csv_text = "Name,Interest\nRaj,\nMeena,Invoice AI\n"
+    leads, _ = parse_leads_csv(csv_text, {"interest": "OmniLead AI", "industry": "pipes"})
+    by_name = {l["name"]: l for l in leads}
+    assert by_name["Raj"]["interest"] == "OmniLead AI"   # row empty -> import default
+    assert by_name["Meena"]["interest"] == "Invoice AI"  # row has its own -> kept
+    assert by_name["Raj"]["industry"] == "pipes"         # no column at all -> default
+    assert by_name["Raj"]["source"] == "competitor_list"
+
+
+def test_api_import_csv_creates_leads_and_reports_skips():
+    csv_text = (
+        "Name,Company,Phone,Email\n"
+        "Priya," + MARKER_CO + ",5551112222,PRIYA@X.com\n"
+        "," + MARKER_CO + ",000,\n"
+    )
+    resp = client.post(
+        "/api/leads/import-csv",
+        json={"text": csv_text, "source": "Competitor_List", "interest": "Invoice AI"},
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["added"] == 1
+    assert body["total"] == 2
+    assert len(body["skipped"]) == 1
+    lead = next(l for l in list_leads() if l["company"] == MARKER_CO and l["name"] == "Priya")
+    assert lead["email"] == "priya@x.com"        # folded on insert
+    assert lead["source"] == "competitor_list"   # folded
+    assert lead["interest"] == "Invoice AI"       # import-wide default
+    assert lead["phone"] == "5551112222"
+
+
+def test_api_import_csv_is_idempotent_on_reimport():
+    csv_text = "Name,Company,Phone\nNeha," + MARKER_CO + ",4443332222\n"
+    first = client.post("/api/leads/import-csv", json={"text": csv_text}).json()
+    assert first["added"] == 1
+    second = client.post("/api/leads/import-csv", json={"text": csv_text}).json()
+    assert second["added"] == 0 and second["updated"] == 1
+    matches = [l for l in list_leads() if l["company"] == MARKER_CO and l["name"] == "Neha"]
+    assert len(matches) == 1
+
+
+def test_api_import_csv_rejects_a_list_with_no_names():
+    resp = client.post("/api/leads/import-csv", json={"text": "Phone,City\n111,Surat\n"})
+    assert resp.status_code == 400
 
 
 # ---------------------------------------------------------------------------
